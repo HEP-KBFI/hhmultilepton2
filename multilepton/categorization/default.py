@@ -264,8 +264,8 @@ def cat_ttbarMR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array
 
 
 @categorizer(uses={"channel_id", *BTAG_COUNT_COLUMNS})
-def cat_wzMR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
-    catmask = events.channel_id == self.config_inst.channels.n.cwzMR.id
+def cat_wzVR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    catmask = events.channel_id == self.config_inst.channels.n.cwzVR.id
     bveto = (events.n_btag_tight < 1)
     return events, (catmask & bveto)
 
@@ -275,6 +275,23 @@ def cat_dyMR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, a
     catmask = events.channel_id == self.config_inst.channels.n.cdyMR.id
     bveto = (events.n_btag_tight < 1)
     return events, (catmask & bveto)
+
+
+@categorizer(uses={"channel_id", *GLOBAL_VETO_COLUMNS})
+def cat_wjMR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    # no b-veto, the region vetoes medium b-jets in the selection
+    catmask = events.channel_id == self.config_inst.channels.n.cwjMR.id
+    mll_veto = veto_low_mass_mll(self, events)
+    return events, (catmask & mll_veto)
+
+
+# FF validation regions
+@categorizer(uses={"channel_id", *GLOBAL_VETO_COLUMNS})
+def cat_ttbarVR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    # no b-veto, the region requires a tight b-jet in the selection
+    catmask = events.channel_id == self.config_inst.channels.n.cttbarVR.id
+    mll_veto = veto_low_mass_mll(self, events)
+    return events, (catmask & mll_veto)
 
 
 @categorizer(uses={"channel_id",
@@ -413,6 +430,33 @@ def cat_1l2tau_SB(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Arr
     OS = events.leptons_os == 1
     mll_veto = veto_low_mass_mll(self, events)
     return events, (catmask & bveto & SR & OS & mll_veto)
+
+
+# SS 1l2th validation region for the FF method
+@categorizer(uses={"channel_id",
+    *BTAG_COUNT_COLUMNS,
+    "tight_sel", "Electron.charge", "Muon.charge", "leptons_os", *GLOBAL_VETO_COLUMNS})
+def cat_1l2tau_SS_SR(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    catmask = events.channel_id == self.config_inst.channels.n.ce2tau.id
+    catmask = catmask | (events.channel_id == self.config_inst.channels.n.cmu2tau.id)
+    bveto = (events.n_btag_medium < 1)
+    SR = events.tight_sel == 1
+    SS = events.leptons_os == 0
+    mll_veto = veto_low_mass_mll(self, events)
+    return events, (catmask & bveto & SR & SS & mll_veto)
+
+
+@categorizer(uses={"channel_id",
+    *BTAG_COUNT_COLUMNS,
+    "tight_sel", "Electron.charge", "Muon.charge", "leptons_os", *GLOBAL_VETO_COLUMNS})
+def cat_1l2tau_SS_SB(self: Categorizer, events: ak.Array, **kwargs) -> tuple[ak.Array, ak.Array]:
+    catmask = events.channel_id == self.config_inst.channels.n.ce2tau.id
+    catmask = catmask | (events.channel_id == self.config_inst.channels.n.cmu2tau.id)
+    bveto = (events.n_btag_medium < 1)
+    SR = events.tight_sel == 0
+    SS = events.leptons_os == 0
+    mll_veto = veto_low_mass_mll(self, events)
+    return events, (catmask & bveto & SR & SS & mll_veto)
 
 
 # 3l/4l inclusive, later split into CR / SR via Z-peak

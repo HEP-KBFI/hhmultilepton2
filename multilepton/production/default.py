@@ -5,7 +5,7 @@ Wrappers for some default sets of producers.
 """
 
 from columnflow.production import Producer, producer
-from columnflow.production.normalization import stitched_normalization_weights
+from columnflow.production.normalization import stitched_normalization_weights_brs_from_processes
 from columnflow.production.categories import category_ids
 # from columnflow.production.cms.electron import electron_weights
 # from columnflow.production.cms.muon import muon_weights
@@ -30,14 +30,16 @@ top_pt_weight = cf_top_pt_weight.derive("top_pt_weight", cls_dict={"require_data
 
 @producer(
     uses={
-        category_ids, stitched_normalization_weights, normalized_pu_weight, normalized_ps_weights,
+        category_ids, stitched_normalization_weights_brs_from_processes, normalized_pu_weight,
+        normalized_ps_weights,
         # btag weight producers are currently disabled below (2024 has no deepJet/particleNet
         # shape SFs or branches yet), so they're intentionally left out of uses/produces too
         IF_DATASET_HAS_LHE_WEIGHTS(normalized_pdf_weight, normalized_murmuf_weight),
         # weight producers added dynamically if produce_weights is set
     },
     produces={
-        category_ids, stitched_normalization_weights, normalized_pu_weight, normalized_ps_weights,
+        category_ids, stitched_normalization_weights_brs_from_processes, normalized_pu_weight,
+        normalized_ps_weights,
         IF_DATASET_HAS_LHE_WEIGHTS(normalized_pdf_weight, normalized_murmuf_weight),
         # weight producers added dynamically if produce_weights is set
     },
@@ -55,7 +57,7 @@ def default(self: Producer, events: ak.Array, **kwargs) -> ak.Array:
     # mc-only weights
     if self.dataset_inst.is_mc:
         # normalization weights
-        events = self[stitched_normalization_weights](events, **kwargs)
+        events = self[stitched_normalization_weights_brs_from_processes](events, **kwargs)
 
         # normalized pdf weight
         if self.has_dep(normalized_pdf_weight):

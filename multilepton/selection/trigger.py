@@ -12,6 +12,15 @@ np = maybe_import("numpy")
 ak = maybe_import("awkward")
 
 
+# trigger tag and PD mapping
+PD_OF_TRIGGER_TAG = {
+    "single_mu": "mu", "double_mu": "mu", "triple_mu": "mu", "cross_mu_tau": "mu",
+    "double_emu": "muoneg", "triple_eemu": "muoneg", "triple_emumu": "muoneg",
+    "single_e": "e", "double_e": "e", "triple_e": "e", "cross_e_tau": "e",
+    "cross_tau_tau": "tau", "cross_tau_tau_jet": "tau", "cross_tau_tau_vbf": "tau",
+}
+
+
 @selector(
     uses={
         "run",
@@ -90,9 +99,27 @@ def trigger_selection(
     if getattr(self.config_inst.x, "disable_triggers", False):
         any_fired = ak.ones_like(events.run, dtype=bool)
 
+    # per-PD decisions regardless of whether the event has already triggered in another PD
+    pd_fired = {}
+    if self.dataset_inst.is_data:
+        hlt_fields = set(events.HLT.fields)
+        pd_fired = {pd: ak.zeros_like(events.run, dtype=bool) for pd in PD_OF_TRIGGER_TAG.values()}
+        for trigger in self.config_inst.x.triggers:
+            pds = {PD_OF_TRIGGER_TAG[t] for t in trigger.tags if t in PD_OF_TRIGGER_TAG}
+            if not pds or trigger.hlt_field not in hlt_fields:
+                continue
+            raw = events.HLT[trigger.hlt_field] == 1
+            if trigger.run_range:
+                raw = raw & (
+                    ((trigger.run_range[0] is None) | (trigger.run_range[0] <= events.run)) &
+                    ((trigger.run_range[1] is None) | (trigger.run_range[1] >= events.run))
+                )
+            for pd in pds:
+                pd_fired[pd] = pd_fired[pd] | raw
+
     return events, SelectionResult(
         steps={"trigger": any_fired},
-        aux={"trigger_data": trigger_data},
+        aux={"trigger_data": trigger_data, "pd_fired": pd_fired},
     )
 
 
@@ -104,3 +131,11 @@ def trigger_selection_init(self: Selector, **kwargs) -> None:
         for trigger in self.config_inst.x.triggers
         if trigger.applies_to_dataset(self.dataset_inst)
     }
+    # taking all triggers into consideration regardless of whether they are present in the PD
+    # (then we can veto silent overlaps)
+    if self.dataset_inst.is_data:
+        self.uses |= {
+            opt(trigger.name)
+            for trigger in self.config_inst.x.triggers
+            if any(t in PD_OF_TRIGGER_TAG for t in trigger.tags)
+        }
