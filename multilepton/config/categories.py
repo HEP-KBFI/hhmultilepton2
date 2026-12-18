@@ -36,8 +36,13 @@ multileptons_categories = {
     "cat1l2tau_SB": {"id": 1022, "selection": "cat_1l2tau_SB", "label": r"$1\ell 2\tau_{h}$ SB"},
     # fake factor measurement regions, only filled by the default_ffmr selector
     "catttbarMR": {"id": 1023, "selection": "cat_ttbarMR", "label": r"$t\bar{t}$ MR"},
-    "catwzMR": {"id": 1024, "selection": "cat_wzMR", "label": r"$WZ$ MR"},
     "catdyMR": {"id": 1025, "selection": "cat_dyMR", "label": r"$DY$ MR"},
+    "catwjMR": {"id": 1026, "selection": "cat_wjMR", "label": r"$W$+jets MR"},
+    # FF validation regions
+    "catwzVR": {"id": 1024, "selection": "cat_wzVR", "label": r"$WZ$ VR"},
+    "catttbarVR": {"id": 1027, "selection": "cat_ttbarVR", "label": r"$t\bar{t}$ tight-b VR"},
+    "cat1l2tau_SS_SR": {"id": 1028, "selection": "cat_1l2tau_SS_SR", "label": r"$1\ell 2\tau_{h}$ SS VR"},
+    "cat1l2tau_SS_SB": {"id": 1029, "selection": "cat_1l2tau_SS_SB", "label": r"$1\ell 2\tau_{h}$ SS VR SB"},  # noqa: E501
     # Loose category for BDT trainning + tight + trigmatch
     "ceormu_bveto": {"id": 15000, "selection": "cat_eormu_bveto", "label": r"e or $\mu$ bveto on", "tags": {"ceormu_bveto"}},  # noqa: E501
     # bveto
@@ -77,7 +82,10 @@ def add_categories(config: od.Config) -> None:
     # opt-in only: the gen-matching classification and its categories are only needed for
     # dedicated gen-matching/fake studies (see enable_gen_matching_studies in configs_multilepton.py)
     gen_matching_enabled = config.x("enable_gen_matching_studies", False)
-    signal_regions = [region for region in multileptons_categories.keys() if "SR" in region]
+    leaf_regions = [
+        region for region in multileptons_categories.keys()
+        if "SR" in region or region.endswith("MR") or region.endswith("VR")
+    ]
     gen_matches = {
         "gen_nonfakes": 1,
         "gen_fakes": 2,
@@ -121,7 +129,7 @@ def add_categories(config: od.Config) -> None:
         config,
         {
             "region": CategoryGroup(
-                categories=[config.get_category(n) for n in signal_regions],
+                categories=[config.get_category(n) for n in leaf_regions],
                 is_complete=False,
                 has_overlap=False,
             ),
@@ -137,6 +145,6 @@ def add_categories(config: od.Config) -> None:
     )
 
     config.x.category_groups = {
-        **{region: [f"{region}_{gm}" for gm in gen_matches.keys()] for region in signal_regions},
-        **{gm: [f"{region}_{gm}" for region in signal_regions] for gm in gen_matches.keys()},
+        **{region: [f"{region}_{gm}" for gm in gen_matches.keys()] for region in leaf_regions},
+        **{gm: [f"{region}_{gm}" for region in leaf_regions] for gm in gen_matches.keys()},
     }

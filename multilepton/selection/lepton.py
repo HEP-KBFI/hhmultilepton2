@@ -991,6 +991,7 @@ def tau_trigger_matching(
         electron_selection, electron_trigger_matching, muon_selection, muon_trigger_matching,
         tau_selection, tau_trigger_matching,
         "event", "{Electron,Muon,Tau}.{charge,mass}",
+        "PuppiMET.{pt,phi}",
         # jets are needed for the ttbarMR region
         "Jet.{pt,eta,phi}",
         IF_NOT_NANO_V15("Jet.jetId"),
@@ -1002,7 +1003,7 @@ def tau_trigger_matching(
         electron_selection, electron_trigger_matching, muon_selection, muon_trigger_matching,
         tau_selection, tau_trigger_matching,
         # new columns
-        "channel_id", "leptons_os", "tau2_isolated",
+        "channel_id", "leptons_os", "tau2_isolated", "mt_mu",
         "single_triggered", "cross_triggered",
         "trig_match", "trig_match_bdt", "matched_trigger_ids",
         "tight_sel", "tight_sel_bdt",
@@ -1013,7 +1014,7 @@ def tau_trigger_matching(
     },
     # when True, evaluate the measurement regions instead of the physics channels
     ffmr=False,
-    mr_channels={"cttbarMR", "cwzMR", "cdyMR"},
+    mr_channels={"cttbarMR", "cwzVR", "cdyMR", "cwjMR", "cttbarVR"},
 )
 def lepton_selection(
     self: Selector,
@@ -1051,6 +1052,8 @@ def lepton_selection(
     ok_bdt_eormu = false_mask
     tau2_isolated = false_mask
     leptons_os = false_mask
+    # transverse mass of the tight muon and MET, only filled by cwjMR
+    mt_mu = np.float32(-1.0) + 0.0 * ak.values_astype(false_mask, np.float32)
     single_triggered = false_mask
     cross_triggered = false_mask
     tight_sel = false_mask
@@ -1194,21 +1197,13 @@ def lepton_selection(
     data_stream = self.dataset_inst.name.split("_")[1] if self.dataset_inst.is_data else None
 
     # avoiding double counting of events contributing to different PDs. Ordering: muon > muoneg > egamma > tau
-    def _fired_over(tid_list):
-        fired_events = full_like(events.event, False, dtype=bool)
-        for tid in tid_list:
-            if (tid, "fired") in _trig_cache:
-                fired_events = fired_events | _trig_cache[(tid, "fired")]
-        return fired_events
+    # full HLT decision regardless of the PD being evaluated
+    pd_fired = trigger_results.x.pd_fired
+    zero = full_like(events.event, False, dtype=bool)
 
-    muon_pd_tids = tids.single_mu + tids.double_mu + tids.triple_mu + tids.cross_mu_tau
-    muoneg_pd_tids = tids.double_emu + tids.triple_eemu + tids.triple_emumu
-    egamma_pd_tids = tids.single_e + tids.double_e + tids.triple_e + tids.cross_e_tau
-    # tau_pd_tids = tids.cross_tau_tau_any  # lowest priority: nothing vetoes against it
-
-    fired_muon_pd = _fired_over(muon_pd_tids)
-    fired_muoneg_pd = _fired_over(muoneg_pd_tids)
-    fired_egamma_pd = _fired_over(egamma_pd_tids)
+    fired_muon_pd = pd_fired.get("mu", zero)
+    fired_muoneg_pd = pd_fired.get("muoneg", zero)
+    fired_egamma_pd = pd_fired.get("e", zero)
 
     if self.dataset_inst.is_data:
         if data_stream == "muoneg":
@@ -1502,8 +1497,8 @@ def lepton_selection(
             else:
                 continue
 
-        # WZ measurement region
-        elif ch_key in {"cwzMR"}:
+        # WZ validation region
+        elif ch_key in {"cwzVR"}:
             if self.dataset_inst.is_mc:
                 trig_ids = (tids.single_e + tids.single_mu +
                             tids.double_e + tids.double_mu + tids.double_emu +
@@ -1522,6 +1517,30 @@ def lepton_selection(
         elif ch_key in {"cdyMR"}:
             if self.dataset_inst.is_mc:
                 trig_ids = tids.single_mu + tids.double_mu + tids.cross_mu_tau
+            elif data_stream == "mu":
+                trig_ids = tids.single_mu + tids.double_mu + tids.cross_mu_tau
+            else:
+                continue
+
+        # W+jets measurement region
+        elif ch_key in {"cwjMR"}:
+            if self.dataset_inst.is_mc:
+                trig_ids = tids.single_mu + tids.cross_mu_tau
+            elif data_stream == "mu":
+                trig_ids = tids.single_mu + tids.cross_mu_tau
+            else:
+                continue
+
+        # ttbar tight-b validation region
+        elif ch_key in {"cttbarVR"}:
+            if self.dataset_inst.is_mc:
+                trig_ids = (tids.single_e + tids.single_mu +
+                            tids.double_e + tids.double_mu + tids.double_emu +
+                            tids.cross_e_tau + tids.cross_mu_tau)
+            elif data_stream == "muoneg":
+                trig_ids = tids.double_emu
+            elif data_stream == "e":
+                trig_ids = tids.single_e + tids.double_e + tids.cross_e_tau
             elif data_stream == "mu":
                 trig_ids = tids.single_mu + tids.double_mu + tids.cross_mu_tau
             else:
@@ -2740,10 +2759,11 @@ def lepton_selection(
                 ids = ak.where(trig_match_ok, np.float32(tid), np.float32(np.nan))
                 matched_trigger_ids.append(ak.singletons(ak.nan_to_none(ids)))
 
-            elif ch_key == "cttbarMR":
+            elif ch_key in {"cttbarMR", "cttbarVR"}:
 
                 mr_z_mass = 91.18
                 mr_z_window = 10.0
+                mr_met_min = 45.0
 
                 if self.config_inst.campaign.x.year in {2024, 2025, 2026}:
                     mr_btag_tagger = "UParTAK4"
@@ -2770,11 +2790,14 @@ def lepton_selection(
                     events.Jet.metric_table(events.Tau[noid_tau_mask]) > 0.5, axis=2,
                 )
                 mr_jet_btag = events.Jet[mr_btag_discriminator]
+                # cttbarVR defined in the orthogonal region > 1 tight b
+                mr_n_tight_b = ak.sum(mr_jet_notau & (mr_jet_btag > mr_btagcut_tight), axis=1)
+                mr_tight_b_ok = (mr_n_tight_b >= 1) if ch_key == "cttbarVR" else (mr_n_tight_b < 1)
                 mr_jet_ok = (
                     (ak.sum(mr_jet_mask, axis=1) >= 2) &
                     (ak.sum(mr_jet_notau & (mr_jet_btag > mr_btagcut_medium), axis=1) >= 1) &
                     (ak.sum(mr_jet_mask & (mr_jet_btag > mr_btagcut_loose), axis=1) >= 2) &
-                    (ak.sum(mr_jet_notau & (mr_jet_btag > mr_btagcut_tight), axis=1) < 1)
+                    mr_tight_b_ok
                 )
 
                 mr_n_e = ak.sum(e_mask, axis=1)
@@ -2811,6 +2834,7 @@ def lepton_selection(
                     mr_os_ok &
                     (mr_mll > 12.0) &
                     (~mr_same_flavour | (np.abs(mr_mll - mr_z_mass) > mr_z_window)) &
+                    (~mr_same_flavour | (events.PuppiMET.pt > mr_met_min)) &
                     (ak.sum(ch_tau_mask, axis=1) >= 1) &
                     mr_jet_ok
                 )
@@ -2879,10 +2903,11 @@ def lepton_selection(
                 ids = ak.where(trig_match_ok, np.float32(tid), np.float32(np.nan))
                 matched_trigger_ids.append(ak.singletons(ak.nan_to_none(ids)))
 
-            elif ch_key == "cwzMR":
+            elif ch_key == "cwzVR":
 
                 mr_z_mass = 91.18
                 mr_z_window = 10.0
+                mr_met_min = 45.0
 
                 def mr_has_z_pair(objs):
                     pairs = ak.combinations(objs, 2, axis=1, fields=["l1", "l2"])
@@ -2940,6 +2965,7 @@ def lepton_selection(
                     charge_3e
                 )
                 base_ok = base_ok_3mu | base_ok_2mue | base_ok_mu2e | base_ok_3e
+                base_ok = base_ok & (events.PuppiMET.pt > mr_met_min)
 
                 # we can use the charge criteria to ensure orthogonality with the 3l1th SR
                 mr_all_iso = (
@@ -3064,11 +3090,98 @@ def lepton_selection(
                     trig_match_ok = trig_match_ok & (
                         (ak.sum(mu_match & mu_ctrl, axis=1) >= 1)
                     )
+                elif tid in tids.cross_mu_tau:
+                    trig_match_ok = trig_match_ok & (
+                        (ak.sum(tau_match & ch_tau_mask, axis=1) >= 1) &
+                        (ak.sum(mu_match & mu_ctrl, axis=1) >= 1)
+                    )
 
                 trig_match = trig_match | trig_match_ok
 
                 single_triggered = ak.where(trig_match_ok, True, single_triggered)
                 ids = ak.where(trig_match_ok, np.float32(tid), np.float32(np.nan))
+
+            elif ch_key == "cwjMR":
+
+                mr_mt_min = 65.0
+
+                if self.config_inst.campaign.x.year in {2024, 2025, 2026}:
+                    mr_btag_tagger = "UParTAK4"
+                    mr_btag_discriminator = "btagUParTAK4B"
+                else:
+                    mr_btag_tagger = "particleNet"
+                    mr_btag_discriminator = "btagPNetB"
+                mr_btagcut_medium = self.config_inst.x.btag_working_points[mr_btag_tagger]["medium"]
+
+                mr_jet_mask = (
+                    (events.Jet.jetId == 6) &
+                    (events.Jet.pt > 20.0) &
+                    (abs(events.Jet.eta) < 2.5)
+                )
+                mr_jet_mask = mr_jet_mask & ak.all(
+                    events.Jet.metric_table(events.Muon[mu_ctrl]) > 0.5, axis=2,
+                )
+                mr_jet_notau = mr_jet_mask & ak.all(
+                    events.Jet.metric_table(events.Tau[noid_tau_mask]) > 0.5, axis=2,
+                )
+                mr_jet_btag = events.Jet[mr_btag_discriminator]
+                mr_bveto_ok = ak.sum(mr_jet_notau & (mr_jet_btag > mr_btagcut_medium), axis=1) < 1
+
+                mr_mus = ak.pad_none(events.Muon[mu_mask], 1, axis=1)
+                mr_dphi_met = mr_mus[:, 0].phi - events.PuppiMET.phi
+                mr_mt_mu = np.sqrt(np.maximum(
+                    2.0 * mr_mus[:, 0].pt * events.PuppiMET.pt * (1.0 - np.cos(mr_dphi_met)), 0.0,
+                ))
+                mr_mt_ok = ak.fill_none(mr_mt_mu > mr_mt_min, False)
+
+                base_ok = (
+                    (ak.sum(mu_ctrl, axis=1) == 1) &
+                    (ak.sum(mu_veto, axis=1) == 1) &
+                    (ak.sum(mu_mask, axis=1) == 1) &
+                    (ak.sum(e_veto, axis=1) == 0) &
+                    # exactly one probe makes the region orthogonal to the 1l2th SR
+                    (ak.sum(ch_tau_mask, axis=1) == 1) &
+                    mr_bveto_ok &
+                    mr_mt_ok
+                )
+
+                if not disable_triggers:
+                    base_ok = base_ok & fired
+
+                ok = ak.where(base_ok, ok, False)
+
+                sel_muon_mask = sel_muon_mask | (ok & mu_ctrl)
+                sel_loosemuon_mask = sel_loosemuon_mask | (ok & mu_veto)
+                sel_tightmuon_mask = sel_tightmuon_mask | (ok & mu_mask)
+                sel_tau_mask = sel_tau_mask | (ok & ch_tau_mask)
+                sel_isotau_mask = sel_isotau_mask | (ok & (ch_tau_mask & tau_iso_mask))
+
+                # no charge cut here: leptons_os is recorded so OS and SS can be split later
+                mr_charge_prod = (
+                    ak.sum(events.Muon.charge[mu_mask], axis=1) *
+                    ak.sum(events.Tau.charge[ch_tau_mask], axis=1)
+                )
+                chargeok = ak.fill_none(mr_charge_prod < 0, False)
+                leptons_os = ak.where(ok, chargeok, leptons_os)
+                mt_mu = ak.where(ok, ak.fill_none(mr_mt_mu, -1.0), mt_mu)
+
+                tight_ok = ok & (ak.sum((ch_tau_mask & tau_iso_mask), axis=1) >= 1)
+                tight_sel = tight_sel | tight_ok
+
+                trig_match_ok = base_ok
+                if tid in tids.single_mu:
+                    trig_match_ok = trig_match_ok & (ak.sum(mu_match & mu_ctrl, axis=1) >= 1)
+                elif tid in tids.cross_mu_tau:
+                    trig_match_ok = trig_match_ok & (
+                        (ak.sum(tau_match & ch_tau_mask, axis=1) >= 1) &
+                        (ak.sum(mu_match & mu_ctrl, axis=1) >= 1)
+                    )
+
+                trig_match = trig_match | trig_match_ok
+
+                single_triggered = ak.where(trig_match_ok, True, single_triggered)
+                ids = ak.where(trig_match_ok, np.float32(tid), np.float32(np.nan))
+                matched_trigger_ids.append(ak.singletons(ak.nan_to_none(ids)))
 
         # accumulate over triggers
             good_evt = ak.where(ok, True, good_evt)
@@ -3094,6 +3207,7 @@ def lepton_selection(
     # save new columns
     events = set_ak_column(events, "channel_id", channel_id)
     events = set_ak_column(events, "leptons_os", leptons_os)
+    events = set_ak_column(events, "mt_mu", ak.values_astype(mt_mu, np.float32))
     events = set_ak_column(events, "tau2_isolated", tau2_isolated)
     events = set_ak_column(events, "single_triggered", single_triggered)
     events = set_ak_column(events, "cross_triggered", cross_triggered)

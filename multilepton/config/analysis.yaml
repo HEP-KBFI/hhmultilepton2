@@ -62,7 +62,6 @@ years:
   2024:
     run: 3
     campaigns: [""]
-    # luminosity: 1090.08  # pb
     luminosity: 109008.0  # pb
     luminosity-error: 0.013
     luminosity-uncertainties:
@@ -72,7 +71,7 @@ years:
   2025:
     run: 3
     campaigns: [""]
-    luminosity: 1090.08  # pb
+    luminosity: 110730.0  # pb #FIXME not sure
     luminosity-error: 0.013
     luminosity-uncertainties:
       - lumi_13p6TeV_correlated: 0.013
@@ -125,7 +124,10 @@ datasets:
           - hh_ggf_hww_hzz_3l_kl1_kt1_powheg
           - hh_ggf_hww_hzz_3l_kl2p45_kt1_powheg
           - hh_ggf_hww_hzz_3l_kl5_kt1_powheg
+          - hh_ggf_hww_hzz_4lplus_kl0_kt1_powheg
           - hh_ggf_hww_hzz_4lplus_kl1_kt1_powheg
+          - hh_ggf_hww_hzz_4lplus_kl2p45_kt1_powheg
+          - hh_ggf_hww_hzz_4lplus_kl5_kt1_powheg
       vbf:
         tag: ["vbf", "nonresonant_signal", "signal"]
         color: "#e76300" # dark_orange
@@ -230,17 +232,26 @@ datasets:
     dy:
       tag: ["dy"]
       color: "#3f90da" # bright_blue
-      label: 
+      label:
       cmsdb: 
+        - dy_tautau_m10to50_powheg
+        - dy_tautau_m50toinf_amcatnlo
+        - dy_tautau_m50toinf_0j_amcatnlo
+        - dy_tautau_m50toinf_1j_amcatnlo
+        - dy_tautau_m50toinf_2j_amcatnlo
+        - dy_ee_m10to50_powheg      # 2024: low-mass DY only per flavour
+        - dy_ee_m50toinf_amcatnlo
+        - dy_ee_m50toinf_0j_amcatnlo
+        - dy_ee_m50toinf_1j_amcatnlo
+        - dy_ee_m50toinf_2j_amcatnlo
+        - dy_mumu_m10to50_powheg
+        - dy_mumu_m50toinf_amcatnlo
+        - dy_mumu_m50toinf_0j_amcatnlo
+        - dy_mumu_m50toinf_1j_amcatnlo
+        - dy_mumu_m50toinf_2j_amcatnlo
         - dy_m4to10_amcatnlo
         - dy_m10to50_amcatnlo
         # - dy_mumu_m800to1500_powheg
-        - dy_mumu_m50toinf_amcatnlo
-        - dy_ee_m50toinf_amcatnlo
-        - dy_tautau_m50toinf_amcatnlo
-        - dy_ee_m10to50_powheg      # 2024: low-mass DY only per flavour
-        - dy_mumu_m10to50_powheg
-        - dy_tautau_m10to50_powheg
         - dy_m50toinf_0j_amcatnlo
         - dy_m50toinf_1j_amcatnlo
         - dy_m50toinf_2j_amcatnlo
@@ -263,16 +274,20 @@ datasets:
         - w_lnu_0j_amcatnlo
         - w_lnu_1j_amcatnlo
         - w_lnu_2j_amcatnlo
-        - w_lnu_1j_pt40to100_amcatnlo
-        - w_lnu_1j_pt100to200_amcatnlo
-        - w_lnu_1j_pt200to400_amcatnlo
-        - w_lnu_1j_pt400to600_amcatnlo
-        - w_lnu_1j_pt600toinf_amcatnlo
-        - w_lnu_2j_pt40to100_amcatnlo
-        - w_lnu_2j_pt100to200_amcatnlo
-        - w_lnu_2j_pt200to400_amcatnlo
-        - w_lnu_2j_pt400to600_amcatnlo
-        - w_lnu_2j_pt600toinf_amcatnlo
+        # - w_lnu_1j_pt40to100_amcatnlo
+        # - w_lnu_1j_pt100to200_amcatnlo
+        # - w_lnu_1j_pt200to400_amcatnlo
+        # - w_lnu_1j_pt400to600_amcatnlo
+        # - w_lnu_1j_pt600toinf_amcatnlo
+        # - w_lnu_2j_pt40to100_amcatnlo
+        # - w_lnu_2j_pt100to200_amcatnlo
+        # - w_lnu_2j_pt200to400_amcatnlo
+        # - w_lnu_2j_pt400to600_amcatnlo
+        # - w_lnu_2j_pt600toinf_amcatnlo
+        - w_lnu_1j_madgraph
+        - w_lnu_2j_madgraph
+        - w_lnu_3j_madgraph
+        - w_lnu_4j_madgraph
         - w_vbf_wlnu_madgraph
         - z_vbf_zll_m50toinf_madgraph
     qcd:
@@ -280,26 +295,37 @@ datasets:
       color: "#bd1f01" # red
       label: 
       cmsdb:
-        - qcd_mu_pt15to20_pythia
-        - qcd_mu_pt20to30_pythia
-        - qcd_mu_pt30to50_pythia
-        - qcd_mu_pt50to80_pythia
-        - qcd_mu_pt80to120_pythia
-        - qcd_mu_pt120to170_pythia
-        - qcd_mu_pt170to300_pythia
-        - qcd_mu_pt300to470_pythia
-        - qcd_mu_pt470to600_pythia
-        - qcd_mu_pt600to800_pythia
-        - qcd_mu_pt800to1000_pythia
-        - qcd_mu_pt1000toinf_pythia
-        - qcd_em_pt10to30_pythia
-        - qcd_em_pt30to50_pythia
-        - qcd_em_pt50to80_pythia
-        - qcd_em_pt80to120_pythia
-        - qcd_em_pt120to170_pythia
-        - qcd_em_pt170to300_pythia
-        - qcd_em_pt300toinf_pythia
-    zz: 
+        # - qcd_mu_pt15to20_pythia
+        # - qcd_mu_pt20to30_pythia
+        # - qcd_mu_pt30to50_pythia
+        # - qcd_mu_pt50to80_pythia
+        # - qcd_mu_pt80to120_pythia
+        # - qcd_mu_pt120to170_pythia
+        # - qcd_mu_pt170to300_pythia
+        # - qcd_mu_pt300to470_pythia
+        # - qcd_mu_pt470to600_pythia
+        # - qcd_mu_pt600to800_pythia
+        # - qcd_mu_pt800to1000_pythia
+        # - qcd_mu_pt1000toinf_pythia
+        # - qcd_em_pt10to30_pythia
+        # - qcd_em_pt30to50_pythia
+        # - qcd_em_pt50to80_pythia
+        # - qcd_em_pt80to120_pythia
+        # - qcd_em_pt120to170_pythia
+        # - qcd_em_pt170to300_pythia
+        # - qcd_em_pt300toinf_pythia
+        - qcd_ht40to70_madgraph
+        - qcd_ht70to100_madgraph
+        - qcd_ht100to200_madgraph
+        - qcd_ht200to400_madgraph
+        - qcd_ht400to600_madgraph
+        - qcd_ht600to800_madgraph
+        - qcd_ht800to1000_madgraph
+        - qcd_ht1000to1200_madgraph
+        - qcd_ht1200to1500_madgraph
+        - qcd_ht1500to2000_madgraph
+        - qcd_ht2000toinf_madgraph
+    zz:
       tag: ["no_lhe_weights"]
       color: "#f7c331" # yellow
       cmsdb:
@@ -379,7 +405,7 @@ datasets:
         - ggww_wmnu_wmnu_mcfm
         - ggww_wmnu_wtnu_mcfm
         - ggww_wtnu_wtnu_mcfm
-## negligible  drop for now  
+## negligible  drop for now
 #      - z_qq_1j_pt100to200_amcatnlo
 #      - z_qq1j_pt200to400_amcatnlo
 #      - z_qq1j_pt400to600_amcatnlo
@@ -506,12 +532,18 @@ channels:
   cttbarMR:
     id: 41
     label: "$t\\bar{t}$ MR"
-  cwzMR:
+  cwzVR:
     id: 42
-    label: "$WZ$ MR"
+    label: "$WZ$ VR"
   cdyMR:
     id: 43
     label: "$DY$ MR"
+  cwjMR:
+    id: 44
+    label: "$W$+jets MR"
+  cttbarVR:
+    id: 45
+    label: "$t\\bar{t}$ tight-b VR"
   ceormu:
     id: 10000
     label: "$e or \\mu$"
