@@ -157,6 +157,7 @@ def patch_slurm_partition_setting():
 # (MULTILEPTON_CONDOR_SPRACE is a flag gating the condor-sprace-config)
 forward_env_variables = [
     "WLCG_FILE_SYSTEM",
+    "MULTILEPTON_REDUCED_BASE_FS",
     "MULTILEPTON_TRIGGER_SF_BASE",
     "CF_WLCG_CACHE_MAX_SIZE",
     "CF_WLCG_CACHE_GLOBAL_LOCK",
